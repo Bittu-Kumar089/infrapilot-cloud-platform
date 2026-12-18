@@ -3,6 +3,7 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const { router: authRouter, requireAdmin } = require("./auth");
 const { execFile } = require("child_process");
 const { promisify } = require("util");
 
@@ -19,14 +20,18 @@ app.use(cors({
   origin: [
     "http://localhost:5174",
     "http://127.0.0.1:5174",
+    "http://localhost:5175",
+    "http://127.0.0.1:5175",
     "http://localhost:5173",
     "http://127.0.0.1:5173"
   ],
   methods: ["GET", "POST", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "x-nagios-secret"]
+  allowedHeaders: ["Content-Type", "x-nagios-secret", "X-Requested-With"],
+  credentials: true
 }));
 
 app.use(express.json());
+app.use("/api/auth", authRouter);
 
 // ========================================
 // APPROVED DOCKER CONTAINERS
@@ -203,7 +208,7 @@ app.get("/api/services", async (req, res) => {
 // SIMULATE FAILURE
 // ========================================
 
-app.post("/api/services/:name/stop", async (req, res) => {
+app.post("/api/services/:name/stop", requireAdmin, async (req, res) => {
   const { name } = req.params;
 
   if (!isAllowed(name)) {
@@ -378,7 +383,7 @@ app.get("/api/metrics", async (req, res) => {
 // MANUAL RECOVERY API
 // ========================================
 
-app.post("/api/services/:name/manual-recover", async (req, res) => {
+app.post("/api/services/:name/manual-recover", requireAdmin, async (req, res) => {
   const name = req.params.name;
 
   if (!isAllowed(name)) {
@@ -531,7 +536,7 @@ function runAnsiblePlaybook(playbook, res) {
 // ANSIBLE NGINX DEPLOYMENT API
 // ========================================
 
-app.post("/api/automation/deploy-nginx", (req, res) => {
+app.post("/api/automation/deploy-nginx", requireAdmin, (req, res) => {
   runAnsiblePlaybook("deploy-nginx", res);
 });
 
@@ -539,7 +544,7 @@ app.post("/api/automation/deploy-nginx", (req, res) => {
 // ANSIBLE DOCKER HEALTH CHECK API
 // ========================================
 
-app.get("/api/automation/health-check", (req, res) => {
+app.post("/api/automation/health-check", requireAdmin, (req, res) => {
   runAnsiblePlaybook("health-check", res);
 });
 
@@ -550,7 +555,7 @@ app.get("/api/automation/health-check", (req, res) => {
 
 
 
-app.post("/api/automation/restart-services", (req, res) => {
+app.post("/api/automation/restart-services", requireAdmin, (req, res) => {
   runAnsiblePlaybook("restart-services", res);
 });
 

@@ -1,4 +1,4 @@
-﻿FROM docker:cli AS dockercli
+FROM docker:cli AS dockercli
 
 FROM node:22-bookworm-slim
 
@@ -14,7 +14,7 @@ COPY package*.json ./
 
 RUN npm ci --omit=dev
 
-COPY server.js ./
+COPY server.js auth.js ./
 
 EXPOSE 5000
 

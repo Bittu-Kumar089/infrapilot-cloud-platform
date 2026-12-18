@@ -15,7 +15,7 @@ import {
 
 const API = "/api";
 
-const SelfHealing = () => {
+const SelfHealing = ({ isAuthenticated }) => {
   const [services, setServices] = useState([]);
   const [recovering, setRecovering] = useState([]);
   const [logs, setLogs] = useState(() => {
@@ -54,7 +54,14 @@ const SelfHealing = () => {
 
   // API request helper
   const apiRequest = async (url, options = {}) => {
-    const response = await fetch(url, options);
+    const response = await fetch(url, {
+      ...options,
+      credentials: "include",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        ...(options.headers || {})
+      }
+    });
     const text = await response.text();
 
     let data;
@@ -242,6 +249,7 @@ const SelfHealing = () => {
         </div>
 
         <div className="flex flex-wrap gap-3">
+          {isAuthenticated && (
           <button
             onClick={simulateFailure}
             disabled={
@@ -256,6 +264,7 @@ const SelfHealing = () => {
             <AlertTriangle size={18} />
             {busy ? "Stopping..." : "Simulate Failure"}
           </button>
+          )}
 
           <button
             onClick={refreshDashboard}
@@ -389,6 +398,7 @@ const SelfHealing = () => {
                       </td>
 
                       <td className="py-5">
+                        {isAuthenticated ? (
                         <button
                           onClick={() => recoverService(service)}
                           disabled={isRecovering || !dockerConnected}
@@ -404,6 +414,9 @@ const SelfHealing = () => {
                             ? "Restart"
                             : "Recover"}
                         </button>
+                        ) : (
+                          <span className="text-xs text-slate-500">Admin login required</span>
+                        )}
                       </td>
                     </tr>
                   );
