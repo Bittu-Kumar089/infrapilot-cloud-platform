@@ -54,7 +54,14 @@ const SelfHealing = ({ isAuthenticated }) => {
 
   // API request helper
   const apiRequest = async (url, options = {}) => {
-    const response = await fetch(url, options);
+    const response = await fetch(url, {
+      ...options,
+      credentials: "include",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        ...(options.headers || {})
+      }
+    });
     const text = await response.text();
 
     let data;
