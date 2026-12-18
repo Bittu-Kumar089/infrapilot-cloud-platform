@@ -3,7 +3,7 @@ import Deployments from "./pages/Deployments";
 import Monitoring from "./pages/Monitoring";
 import SelfHealing from "./pages/SelfHealing";
 import Automation from "./pages/Automation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Search,
   Bell,
@@ -103,7 +103,7 @@ const stats = [
   },
 ];
 
-function Header({ active }) {
+function Header({ active, isAuthenticated, adminUsername, authLoading, onLoginClick, onLogout }) {
   return (
     <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-800 bg-[#080d18]/95 px-5 backdrop-blur md:px-8">
       <div>
@@ -129,15 +129,26 @@ function Header({ active }) {
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" />
         </button>
 
-        <button className="flex items-center gap-2 rounded-lg border border-slate-700 p-2">
+        <div className="flex items-center gap-2 rounded-lg border border-slate-700 p-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-            BK
+            {isAuthenticated ? "BK" : "?"}
           </div>
           <span className="hidden text-sm text-white md:block">
-            Admin
+            {authLoading
+              ? "Checking..."
+              : isAuthenticated
+                ? adminUsername || "Admin"
+                : "Guest"}
           </span>
-          <ChevronDown size={14} className="text-slate-400" />
-        </button>
+          <button
+            type="button"
+            disabled={authLoading}
+            onClick={isAuthenticated ? onLogout : onLoginClick}
+            className="rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+          >
+            {authLoading ? "Please wait" : isAuthenticated ? "Logout" : "Login"}
+          </button>
+        </div>
       </div>
     </header>
   );
@@ -410,27 +421,217 @@ function PlaceholderPage({ name }) {
 
 export default function App() {
   const [active, setActive] = useState("Overview");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [adminUsername, setAdminUsername] = useState("");
+  const [authLoading, setAuthLoading] = useState(true);
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginUsername, setLoginUsername] = useState("admin");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function checkSession() {
+      try {
+        const response = await fetch("/api/auth/session", {
+          credentials: "include"
+        });
+
+        const data = await response.json();
+
+        if (!cancelled) {
+          setIsAuthenticated(Boolean(data.authenticated));
+          setAdminUsername(data.username || "");
+        }
+      } catch {
+        if (!cancelled) {
+          setIsAuthenticated(false);
+          setAdminUsername("");
+        }
+      } finally {
+        if (!cancelled) setAuthLoading(false);
+      }
+    }
+
+    checkSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    setAuthError("");
+    setAuthBusy(true);
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        body: JSON.stringify({
+          username: loginUsername,
+          password: loginPassword
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Login failed");
+      }
+
+      setIsAuthenticated(true);
+      setAdminUsername(data.username || loginUsername);
+      setLoginPassword("");
+      setShowLogin(false);
+      setAuthError("");
+    } catch (error) {
+      setAuthError(error.message || "Unable to login");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setAuthError("");
+    setAuthBusy(true);
+
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Logout failed");
+      }
+
+      setIsAuthenticated(false);
+      setAdminUsername("");
+      setLoginPassword("");
+      setShowLogin(false);
+    } catch (error) {
+      setAuthError(error.message || "Unable to logout");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#080d18]">
       <Sidebar active={active} setActive={setActive} />
 
       <main className="min-h-screen md:ml-64">
-        <Header active={active} />
+        <Header
+          active={active}
+          isAuthenticated={isAuthenticated}
+          adminUsername={adminUsername}
+          authLoading={authLoading || authBusy}
+          onLoginClick={() => {
+            setAuthError("");
+            setShowLogin(true);
+          }}
+          onLogout={handleLogout}
+/>
 
+        {showLogin && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+            <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-[#101a2b] p-6 shadow-2xl">
+              <div className="mb-6">
+                <h2 className="text-xl font-bold text-white">Admin Login</h2>
+                <p className="mt-2 text-sm text-slate-400">
+                  Sign in to manage your cloud infrastructure.
+                </p>
+              </div>
+
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm text-slate-300">
+                    Username
+                  </label>
+                  <input
+                    type="text"
+                    value={loginUsername}
+                    onChange={(event) => setLoginUsername(event.target.value)}
+                    autoComplete="username"
+                    required
+                    className="w-full rounded-lg border border-slate-700 bg-[#080d18] px-3 py-3 text-white outline-none focus:border-blue-500"
+                    placeholder="Enter admin username"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm text-slate-300">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    value={loginPassword}
+                    onChange={(event) => setLoginPassword(event.target.value)}
+                    autoComplete="current-password"
+                    required
+                    className="w-full rounded-lg border border-slate-700 bg-[#080d18] px-3 py-3 text-white outline-none focus:border-blue-500"
+                    placeholder="Enter admin password"
+                  />
+                </div>
+
+                {authError && (
+                  <p role="alert" className="text-sm text-red-400">
+                    {authError}
+                  </p>
+                )}
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowLogin(false);
+                      setLoginPassword("");
+                      setAuthError("");
+                    }}
+                    disabled={authBusy}
+                    className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={authBusy || !loginUsername || !loginPassword}
+                    className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+                  >
+                    {authBusy ? "Signing in..." : "Login"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
         <div className="p-5 md:p-8">
           {active === "Overview" ? (
             <Overview />
           ) : active === "Infrastructure" ?(
-            <Infrastructure />
+            <Infrastructure isAuthenticated={isAuthenticated} />
           ) : active === "Deployments" ?(
             <Deployments />
           ) : active === "Monitoring" ?(
             <Monitoring />
           ) : active === "Self-Healing" ?(
-            <SelfHealing />
+            <SelfHealing isAuthenticated={isAuthenticated} />
           ) : active === "Automation" ?(
-            <Automation />
+            <Automation isAuthenticated={isAuthenticated} />
           ) : (
             <PlaceholderPage name={active} />
           )}

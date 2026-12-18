@@ -15,7 +15,7 @@ import {
 
 const API = "/api";
 
-export default function Infrastructure() {
+export default function Infrastructure({ isAuthenticated }) {
   const [services, setServices] = useState([]);
   const [dockerConnected, setDockerConnected] = useState(false);
   const [dockerVersion, setDockerVersion] = useState("-");
@@ -71,12 +71,13 @@ export default function Infrastructure() {
       const endpoint =
         action === "stop"
           ? `${API}/services/${encodeURIComponent(name)}/stop`
-          : `${API}/services/${encodeURIComponent(name)}/recover`;
+          : `${API}/services/${encodeURIComponent(name)}/manual-recover`;
 
       const response = await fetch(endpoint, {
         method: "POST",
+        credentials: "include",
+        headers: { "X-Requested-With": "XMLHttpRequest" }
       });
-
       const result = await response.json();
 
       if (!response.ok || !result.success) {
@@ -264,7 +265,8 @@ export default function Infrastructure() {
                   </td>
 
                   <td className="px-5 py-4">
-                    <div className="flex gap-2">
+                    {isAuthenticated ? (
+                      <div className="flex gap-2">
                       {service.running ? (
                         <button
                           disabled={loading === service.name}
@@ -299,7 +301,13 @@ export default function Infrastructure() {
                         <RotateCw size={13} />
                         Restart
                       </button>
-                    </div>
+
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-500">
+                        Admin login required
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

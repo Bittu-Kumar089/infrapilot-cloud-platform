@@ -15,7 +15,7 @@ import {
 
 const API = "/api";
 
-export default function Automation() {
+export default function Automation({ isAuthenticated }) {
   const [loading, setLoading] = useState(false);
   const [healthLoading, setHealthLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -33,7 +33,9 @@ export default function Automation() {
 
     try {
       const response = await fetch(`${API}/automation/deploy-nginx`, {
-        method: "POST"
+        method: "POST",
+        credentials: "include",
+        headers: { "X-Requested-With": "XMLHttpRequest" }
       });
       const data = await response.json();
 
@@ -55,7 +57,11 @@ export default function Automation() {
     setHealth(null);
 
     try {
-      const response = await fetch(`${API}/automation/health-check`);
+      const response = await fetch(`${API}/automation/health-check`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-Requested-With": "XMLHttpRequest" }
+      });
       const data = await response.json();
 
       if (!response.ok || !data.success) {
@@ -77,7 +83,9 @@ export default function Automation() {
 
     try {
       const response = await fetch(`${API}/automation/restart-services`, {
-        method: "POST"
+        method: "POST",
+        credentials: "include",
+        headers: { "X-Requested-With": "XMLHttpRequest" }
       });
 
       const data = await response.json();
@@ -170,6 +178,7 @@ export default function Automation() {
             </p>
           </div>
 
+          {isAuthenticated ? (
           <button
             onClick={checkHealth}
             disabled={healthLoading}
@@ -180,6 +189,9 @@ export default function Automation() {
               : <Activity size={18} />}
             {healthLoading ? "Checking..." : "Check Infrastructure Health"}
           </button>
+          ) : (
+            <span className="text-sm text-gray-400">Admin login required</span>
+          )}
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -201,6 +213,7 @@ export default function Automation() {
             </p>
           </div>
 
+          {isAuthenticated ? (
           <button
             onClick={runDeployment}
             disabled={loading}
@@ -211,6 +224,9 @@ export default function Automation() {
               : <Play size={18} />}
             {loading ? "Executing..." : "Deploy Nginx"}
           </button>
+          ) : (
+            <span className="text-sm text-gray-400">Admin login required</span>
+          )}
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -239,6 +255,7 @@ export default function Automation() {
             </p>
           </div>
 
+          {isAuthenticated ? (
           <button
             onClick={restartServices}
             disabled={restartLoading}
@@ -251,6 +268,9 @@ export default function Automation() {
             )}
             {restartLoading ? "Restarting..." : "Restart Services"}
           </button>
+          ) : (
+            <span className="text-sm text-gray-400">Admin login required</span>
+          )}
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
